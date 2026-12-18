@@ -138,23 +138,10 @@ export const register: Register = on => {
     return r
   })
 
-  // Desktop: on the footer row beside the model name, where the mode labels sit.
-  on('ui.render', { component: 'SessionMode' }, async ($, e, next) => {
-    if (e.surface !== 'desktop') return next(e)
-    const rs = rows(await read($, limits), await $.clock.now())
-    if (rs.length === 0) return next(e)
-    const { Box } = $.ui.resolve(e)
-    return (
-      <Box gap="md">
-        {readout($.ui.resolve(e), rs)}
-        {await next(e)}
-      </Box>
-    )
-  })
-
-  // Other app surfaces (mobile, and clients that draw no mode labels): the hint line.
+  // App surfaces: the hint line under the prompt. (The footer row beside the
+  // model name is not drawn for plugins in cloud sessions, so it is not used.)
   on('ui.render', { component: 'PromptHint' }, async ($, e, next) => {
-    if (e.surface === 'terminal' || e.surface === 'desktop') return next(e)
+    if (e.surface === 'terminal') return next(e)
     const rs = rows(await read($, limits), await $.clock.now())
     if (rs.length === 0) return next(e)
     const { Box } = $.ui.resolve(e)

@@ -40,7 +40,7 @@ test('footer shows highlighted percentages without a label', async ($, on) => {
   on('clock.now', () => ({ value: Date.parse('2026-11-09T00:00:00Z') }))
   on('state.get', () => ({ value: { value: LIMITS, version: 1 } }))
   for (const [surface, component, props] of [
-    ['desktop', 'SessionMode', { modes: [] }],
+    ['desktop', 'PromptHint', { isDraft: false, isWorking: false, hint: '' }],
     ['mobile', 'PromptHint', { isDraft: false, isWorking: false, hint: '' }],
   ] as const) {
     const ui = await $.ui.mount({ plugin: 'usage-band', component, surface, props } as any)
