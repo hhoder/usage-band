@@ -56,15 +56,6 @@ function rows(list: readonly Limit[], now: number): Row[] {
   })
 }
 
-// Circle glyph by usage left, so the status line reads like a small ring
-function ringGlyph(left: number): string {
-  return left >= 88 ? '●' : left >= 63 ? '◕' : left >= 38 ? '◑' : left >= 13 ? '◔' : '○'
-}
-
-function statusText(rs: Row[]): string {
-  return rs.map(r => `${r.name} ${ringGlyph(r.left)} ${r.left}%${r.until ? ` ⏲${r.until}` : ''}`).join(' · ')
-}
-
 // Terminal: character bar, │ is the time cursor
 function textBar(r: Row, width = 10): string {
   const filled = Math.round((r.left / 100) * width)
@@ -82,16 +73,12 @@ function textLine(rs: Row[]): string {
     .join('   ')
 }
 
-// Desktop app only: true when the session draws on any surface other than the terminal
-async function inApp($: EngineInterface): Promise<boolean> {
-  return (await $.session.surfaces()).some(s => s !== 'terminal')
-}
-
 async function refresh($: EngineInterface, list?: readonly Limit[]) {
   const got = list ?? (await $.session.usage()).rateLimits
   await update($, limits, () => got.map((l: Limit) => ({ ...l })))
-  const text = statusText(rows(got, await $.clock.now()))
-  $.ui.status((await inApp($)) ? text || undefined : undefined)
+  // The plain status line carries the plugin's name as a label, so it stays
+  // empty; the PromptHint hook below draws the readout instead.
+  $.ui.status(undefined)
 }
 
 const PANE = 'usage-band'
@@ -137,5 +124,27 @@ export const register: Register = on => {
     const r = await next(e)
     await refresh($)
     return r
+  })
+
+  // Footer line under the prompt (desktop / mobile): keep the engine's hint and
+  // add a compact, label-free usage readout with the percentages highlighted.
+  on('ui.render', { component: 'PromptHint' }, async ($, e, next) => {
+    if (e.surface === 'terminal') return next(e)
+    const rs = rows(await read($, limits), await $.clock.now())
+    if (rs.length === 0) return next(e)
+
+    const { Box, Text } = $.ui.resolve(e)
+    return (
+      <Box gap="md">
+        {await next(e)}
+        {rs.map(r => (
+          <Box key={r.name} gap="xs">
+            <Text dimColor>{r.name}</Text>
+            <Text bold color={r.color}>{r.left}%</Text>
+            {r.until ? <Text dimColor>⏲{r.until}</Text> : null}
+          </Box>
+        ))}
+      </Box>
+    )
   })
 }

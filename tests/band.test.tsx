@@ -35,3 +35,14 @@ test('usage pane is one text line on every surface', async ($, on) => {
     await ui.unmount()
   }
 })
+
+test('footer shows highlighted percentages without a label', async ($, on) => {
+  on('clock.now', () => ({ value: Date.parse('2026-11-09T00:00:00Z') }))
+  on('state.get', () => ({ value: { value: LIMITS, version: 1 } }))
+  for (const surface of ['desktop', 'mobile'] as const) {
+    const ui = await $.ui.mount({ plugin: 'usage-band', component: 'PromptHint', surface, props: { isDraft: false, isWorking: false, hint: '' } })
+    expect(await ui.find({ type: 'Text', text: /^40%$/ })).toBeTruthy()
+    expect(await ui.find({ type: 'Text', text: /usage-band/ })).toBeFalsy()
+    await ui.unmount()
+  }
+})

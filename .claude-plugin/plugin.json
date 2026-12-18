@@ -1,1 +1,1 @@
-{ "name": "usage-band", "version": "0.8.0", "description": "Remaining usage and reset countdowns in the desktop app status line", "license": "MIT", "types": "./types/index.d.ts" }
+{ "name": "usage-band", "version": "0.9.0", "description": "Remaining usage and reset countdowns in the desktop app status line", "license": "MIT", "types": "./types/index.d.ts" }
