@@ -156,23 +156,22 @@ export const register: Register = on => {
     return (
       <Box flexDirection="column" gap="sm">
         {await next(e)}
-        <Box flexDirection="column" gap="sm" paddingY="xs">
+        <Box flexDirection="column" gap="xs">
           {rs.map(r => (
-            <Box key={r.name} flexDirection="column" gap="xs">
-              <Box gap="sm">
-                <Text bold>{r.name}</Text>
-                <Box flexGrow={1} />
-                <Text color={r.color}>{r.left}%</Text>
-                {r.until ? <Text dimColor>⏲{r.until}</Text> : null}
-              </Box>
-              <Box width="100%" height={0.3} backgroundColor="promptBorder">
-                <Box width={`${r.left}%`} height={0.3} backgroundColor={r.color} />
-              </Box>
-              {r.elapsed !== undefined ? (
-                <Box width="100%" height={0.15} backgroundColor="promptBorder">
-                  <Box width={`${100 - r.elapsed}%`} height={0.15} backgroundColor="inactive" />
+            <Box key={r.name} gap="sm">
+              <Text dimColor>{r.name}</Text>
+              <Box flexGrow={1} flexDirection="column" gap={0.05}>
+                <Box width="100%" height={0.12} backgroundColor="promptBorder">
+                  <Box width={`${r.left}%`} height={0.12} backgroundColor={r.color} />
                 </Box>
-              ) : null}
+                {r.elapsed !== undefined ? (
+                  <Box width="100%" height={0.06} backgroundColor="promptBorder">
+                    <Box width={`${100 - r.elapsed}%`} height={0.06} backgroundColor="inactive" />
+                  </Box>
+                ) : null}
+              </Box>
+              <Text color={r.color}>{r.left}%</Text>
+              {r.until ? <Text dimColor>⏲{r.until}</Text> : null}
             </Box>
           ))}
         </Box>
