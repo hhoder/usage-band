@@ -11,23 +11,14 @@ const LIMITS = [
   { kind: 'seven_day', percentUsed: 10, resetsAt: '2026-11-12T00:00:00Z' },
 ]
 
-test('band is one text line on app surfaces', async ($, on) => {
+test('nothing is drawn above the prompt on any surface', async ($, on) => {
   on('clock.now', () => ({ value: Date.parse('2026-11-09T00:00:00Z') }))
   on('state.get', () => ({ value: { value: LIMITS, version: 1 } }))
-  for (const surface of ['desktop', 'vscode', 'mobile'] as const) {
+  for (const surface of ['terminal', 'desktop', 'vscode', 'mobile'] as const) {
     const ui = await $.ui.mount({ ...BAND, surface })
-    expect(await ui.find({ type: 'Text', text: /5h .* 40% ⏲4h0m ⚡ {3}7d .* 90% ⏲3d0h/ })).toBeTruthy()
-    expect(await ui.find({ type: 'Box' })).toBeFalsy()
+    expect(await ui.find({ type: 'Text', text: /40%/ })).toBeFalsy()
     await ui.unmount()
   }
-})
-
-test('band is not drawn in the terminal', async ($, on) => {
-  on('clock.now', () => ({ value: Date.parse('2026-11-09T00:00:00Z') }))
-  on('state.get', () => ({ value: { value: LIMITS, version: 1 } }))
-  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
-  expect(await ui.find({ type: 'Text', text: /40%/ })).toBeFalsy()
-  await ui.unmount()
 })
 
 test('usage pane is one text line on every surface', async ($, on) => {

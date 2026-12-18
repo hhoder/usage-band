@@ -156,14 +156,4 @@ export const register: Register = on => {
       </Box>
     )
   })
-
-  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    const list = await read($, limits)
-    if (e.surface === 'terminal' || e.props.hasSurvey || list.length === 0) return next(e)
-
-    const rs = rows(list, await $.clock.now())
-    const { Text } = $.ui.resolve(e)
-
-    return <Text>{textLine(rs)}</Text>
-  })
 }
