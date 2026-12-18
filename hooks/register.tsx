@@ -59,8 +59,13 @@ function rows(list: readonly Limit[], now: number): Row[] {
   })
 }
 
+// Circle glyph by usage left, so the status line reads like a small ring
+function ringGlyph(left: number): string {
+  return left >= 88 ? '●' : left >= 63 ? '◕' : left >= 38 ? '◑' : left >= 13 ? '◔' : '○'
+}
+
 function statusText(rs: Row[]): string {
-  return rs.map(r => `${r.name} ${r.left}%${r.until ? ` ⏲${r.until}` : ''}`).join(' · ')
+  return rs.map(r => `${r.name} ${ringGlyph(r.left)} ${r.left}%${r.until ? ` ⏲${r.until}` : ''}`).join(' · ')
 }
 
 // Terminal: character bar, │ is the time cursor
