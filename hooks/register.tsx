@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { Register, EngineInterface } from 'claude-code'
+import type { Register, EngineInterface, ElementTable } from 'claude-code'
 
 import type { Limit } from '../types'
 
@@ -73,6 +73,17 @@ function textLine(rs: Row[]): string {
     .join('   ')
 }
 
+// Label-free readout with the percentages highlighted.
+function readout({ Box, Text }: Pick<ElementTable, 'Box' | 'Text'>, rs: Row[]) {
+  return rs.map(r => (
+    <Box key={r.name} gap="xs">
+      <Text dimColor>{r.name}</Text>
+      <Text bold color={r.color}>{r.left}%</Text>
+      {r.until ? <Text dimColor>⏲{r.until}</Text> : null}
+    </Box>
+  ))
+}
+
 async function refresh($: EngineInterface, list?: readonly Limit[]) {
   const got = list ?? (await $.session.usage()).rateLimits
   await update($, limits, () => got.map((l: Limit) => ({ ...l })))
@@ -112,7 +123,8 @@ export const register: Register = on => {
   on('command.run', { command: 'usage-raw' }, async $ => {
     const got = (await $.session.usage()).rateLimits
     await refresh($, got)
-    return { text: got.length ? JSON.stringify(got, null, 2) : 'No rate-limit data yet' }
+    const surfaces = (await $.session.surfaces()).join(', ') || 'none'
+    return { text: `surfaces: ${surfaces}\n` + (got.length ? JSON.stringify(got, null, 2) : 'No rate-limit data yet') }
   })
 
   on('session.measure', async ($, e, next) => {
@@ -126,24 +138,30 @@ export const register: Register = on => {
     return r
   })
 
-  // Footer line under the prompt (desktop / mobile): keep the engine's hint and
-  // add a compact, label-free usage readout with the percentages highlighted.
-  on('ui.render', { component: 'PromptHint' }, async ($, e, next) => {
-    if (e.surface === 'terminal') return next(e)
+  // Desktop: on the footer row beside the model name, where the mode labels sit.
+  on('ui.render', { component: 'SessionMode' }, async ($, e, next) => {
+    if (e.surface !== 'desktop') return next(e)
     const rs = rows(await read($, limits), await $.clock.now())
     if (rs.length === 0) return next(e)
+    const { Box } = $.ui.resolve(e)
+    return (
+      <Box gap="md">
+        {readout($.ui.resolve(e), rs)}
+        {await next(e)}
+      </Box>
+    )
+  })
 
-    const { Box, Text } = $.ui.resolve(e)
+  // Other app surfaces (mobile, and clients that draw no mode labels): the hint line.
+  on('ui.render', { component: 'PromptHint' }, async ($, e, next) => {
+    if (e.surface === 'terminal' || e.surface === 'desktop') return next(e)
+    const rs = rows(await read($, limits), await $.clock.now())
+    if (rs.length === 0) return next(e)
+    const { Box } = $.ui.resolve(e)
     return (
       <Box gap="md">
         {await next(e)}
-        {rs.map(r => (
-          <Box key={r.name} gap="xs">
-            <Text dimColor>{r.name}</Text>
-            <Text bold color={r.color}>{r.left}%</Text>
-            {r.until ? <Text dimColor>⏲{r.until}</Text> : null}
-          </Box>
-        ))}
+        {readout($.ui.resolve(e), rs)}
       </Box>
     )
   })

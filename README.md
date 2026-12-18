@@ -9,7 +9,7 @@ A Claude Code mod for the **Claude desktop app** that keeps your remaining plan 
 - One bar per rate-limit window the API reports (`5h`, `7d`, and any others such as a per-model weekly window). A window that isn't reported for your plan is simply not drawn.
 - `│` is a time cursor: how much of the window has elapsed. `⚡` appears when usage runs more than 10 points ahead of elapsed time.
 - `⏲` is the countdown to reset.
-- Shown in the footer line under the prompt in graphical clients (desktop app, mobile): `5h **7%** ⏲32m   7d **54%** ⏲4d2h`, the percentages bold and colored (green > 50%, orange 20–50%, red < 20%), with no plugin label. Nothing is drawn above the prompt or under replies, and the terminal shows nothing.
+- Shown on the footer row beside the model name in the desktop app (the hint line on mobile): `5h **7%** ⏲32m   7d **54%** ⏲4d2h`, the percentages bold and colored (green > 50%, orange 20–50%, red < 20%), with no plugin label. Nothing is drawn above the prompt or under replies, and the terminal shows nothing.
 - A **Usage** side pane (same line, opened only by `/usage-pane`).
 - `/usage-pane` opens the pane, or prints the usage line where panes aren't supported. `/usage-raw` prints the raw rate-limit windows.
 
