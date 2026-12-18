@@ -11,10 +11,38 @@ const LIMITS = [
   { kind: 'seven_day', percentUsed: 10, resetsAt: '2026-11-12T00:00:00Z' },
 ]
 
-test('nothing is drawn above the prompt on any surface', async ($, on) => {
+const stateFor = (cloud: boolean) => (_: unknown, e: any) => {
+  const key = e?.key ?? e?.ref?.key
+  if (key === 'isCloud') return { value: { value: cloud, version: 1 } }
+  return { value: { value: LIMITS, version: 1 } }
+}
+
+test('local: thin band above the prompt with highlighted percentages', async ($, on) => {
   on('clock.now', () => ({ value: Date.parse('2026-11-09T00:00:00Z') }))
-  on('state.get', () => ({ value: { value: LIMITS, version: 1 } }))
-  for (const surface of ['terminal', 'desktop', 'vscode', 'mobile'] as const) {
+  on('state.get', stateFor(false))
+  for (const surface of ['desktop', 'mobile'] as const) {
+    const ui = await $.ui.mount({ ...BAND, surface })
+    expect(await ui.find({ type: 'Text', text: /^40%$/ })).toBeTruthy()
+    const hint = await $.ui.mount({ plugin: 'usage-band', component: 'PromptHint', surface, props: { isDraft: false, isWorking: false, hint: '' } })
+    expect(await hint.find({ type: 'Text', text: /^40%$/ })).toBeFalsy()
+    await ui.unmount(); await hint.unmount()
+  }
+})
+
+test('cloud and terminal: nothing above the prompt', async ($, on) => {
+  on('clock.now', () => ({ value: Date.parse('2026-11-09T00:00:00Z') }))
+  on('state.get', stateFor(true))
+  for (const surface of ['desktop', 'mobile'] as const) {
+    const ui = await $.ui.mount({ ...BAND, surface })
+    expect(await ui.find({ type: 'Text', text: /40%/ })).toBeFalsy()
+    await ui.unmount()
+  }
+})
+
+test('nothing is drawn above the prompt in the terminal', async ($, on) => {
+  on('clock.now', () => ({ value: Date.parse('2026-11-09T00:00:00Z') }))
+  on('state.get', stateFor(false))
+  for (const surface of ['terminal'] as const) {
     const ui = await $.ui.mount({ ...BAND, surface })
     expect(await ui.find({ type: 'Text', text: /40%/ })).toBeFalsy()
     await ui.unmount()
@@ -36,9 +64,9 @@ test('usage pane is one text line on every surface', async ($, on) => {
   }
 })
 
-test('footer shows highlighted percentages without a label', async ($, on) => {
+test('cloud: line under the prompt with highlighted percentages, no label', async ($, on) => {
   on('clock.now', () => ({ value: Date.parse('2026-11-09T00:00:00Z') }))
-  on('state.get', () => ({ value: { value: LIMITS, version: 1 } }))
+  on('state.get', stateFor(true))
   for (const [surface, component, props] of [
     ['desktop', 'PromptHint', { isDraft: false, isWorking: false, hint: '' }],
     ['mobile', 'PromptHint', { isDraft: false, isWorking: false, hint: '' }],
