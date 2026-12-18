@@ -45,10 +45,11 @@ test('usage line sits under the latest reply only', async ($, on) => {
   })
   for (const surface of ['desktop', 'mobile'] as const) {
     const latest = await $.ui.mount({ plugin: 'usage-band', component: 'AssistantMessage', surface, props: { text: 'Last block.', isFirstOfReply: false } })
-    expect(await latest.find({ type: 'Text', text: /51%/ })).toBeTruthy()
+    expect(await latest.find({ type: 'Text', text: /^51%$/ })).toBeTruthy()
+    expect(await latest.find({ type: 'Text', text: /⏲1d0h/ })).toBeTruthy()
     await latest.unmount()
     const old = await $.ui.mount({ plugin: 'usage-band', component: 'AssistantMessage', surface, props: { text: 'An older reply.', isFirstOfReply: true } })
-    expect(await old.find({ type: 'Text', text: /51%/ })).toBeFalsy()
+    expect(await old.find({ type: 'Text', text: /^51%$/ })).toBeFalsy()
     await old.unmount()
   }
 })

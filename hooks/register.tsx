@@ -148,11 +148,34 @@ export const register: Register = on => {
     const rs = rows(await read($, limits), await $.clock.now())
     if (rs.length === 0) return next(e)
 
+    // Apple-style level meters (cf. Battery / Screen Time): label left, figures
+    // right, a rounded system-color bar for remaining usage, and a thinner gray
+    // bar for time left in the window. Usage bar shorter than the time bar
+    // means you are spending faster than the window refills.
     const { Box, Text } = $.ui.resolve(e)
     return (
-      <Box flexDirection="column" gap="xs">
+      <Box flexDirection="column" gap="sm">
         {await next(e)}
-        <Text dimColor>{textLine(rs)}</Text>
+        <Box flexDirection="column" gap="sm" paddingY="xs">
+          {rs.map(r => (
+            <Box key={r.name} flexDirection="column" gap="xs">
+              <Box gap="sm">
+                <Text bold>{r.name}</Text>
+                <Box flexGrow={1} />
+                <Text color={r.color}>{r.left}%</Text>
+                {r.until ? <Text dimColor>⏲{r.until}</Text> : null}
+              </Box>
+              <Box width="100%" height={0.3} backgroundColor="promptBorder">
+                <Box width={`${r.left}%`} height={0.3} backgroundColor={r.color} />
+              </Box>
+              {r.elapsed !== undefined ? (
+                <Box width="100%" height={0.15} backgroundColor="promptBorder">
+                  <Box width={`${100 - r.elapsed}%`} height={0.15} backgroundColor="inactive" />
+                </Box>
+              ) : null}
+            </Box>
+          ))}
+        </Box>
       </Box>
     )
   })
