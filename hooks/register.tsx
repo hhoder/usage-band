@@ -8,9 +8,6 @@ import type { Limit } from '../types'
 
 const limits = atom({ plugin: 'usage-band', key: 'limits' } as const, [] as Limit[])
 
-// Text of the latest main reply, so the usage line is drawn under that reply alone
-const lastReply = atom({ plugin: 'usage-band', key: 'lastReply' } as const, '')
-
 const WINDOWS: Record<string, { name: string; ms?: number }> = {
   five_hour: { name: '5h', ms: 5 * 3600_000 },
   seven_day: { name: '7d', ms: 7 * 86400_000 },
@@ -90,25 +87,6 @@ async function inApp($: EngineInterface): Promise<boolean> {
   return (await $.session.surfaces()).some(s => s !== 'terminal')
 }
 
-// Apple system colors (light/dark-neutral enough for a small glyph)
-const HEX = { success: '#34C759', warning: '#FF9500', error: '#FF3B30' } as const
-
-// A small activity-style ring: outer ring = usage left (system color),
-// inner thin ring = time left in the window (gray).
-function ringSvg(r: Row): string {
-  const arc = (radius: number, pct: number, width: number, color: string) => {
-    const c = 2 * Math.PI * radius
-    const len = (Math.max(0, Math.min(100, pct)) / 100) * c
-    return (
-      `<circle cx="10" cy="10" r="${radius}" fill="none" stroke="#8E8E93" stroke-opacity="0.25" stroke-width="${width}"/>` +
-      `<circle cx="10" cy="10" r="${radius}" fill="none" stroke="${color}" stroke-width="${width}" ` +
-      `stroke-linecap="round" stroke-dasharray="${len.toFixed(2)} ${c.toFixed(2)}" transform="rotate(-90 10 10)"/>`
-    )
-  }
-  const time = r.elapsed !== undefined ? arc(4.6, 100 - r.elapsed, 1.6, '#8E8E93') : ''
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" width="20" height="20">${arc(8, r.left, 2.4, HEX[r.color])}${time}</svg>`
-}
-
 async function refresh($: EngineInterface, list?: readonly Limit[]) {
   const got = list ?? (await $.session.usage()).rateLimits
   await update($, limits, () => got.map((l: Limit) => ({ ...l })))
@@ -158,43 +136,6 @@ export const register: Register = on => {
   on('turn.complete', async ($, e, next) => {
     const r = await next(e)
     await refresh($)
-    if (e.agentId === undefined && r.text.trim()) await update($, lastReply, () => r.text.trim())
     return r
-  })
-
-  // Usage line drawn inline under the latest reply (desktop app). A turn.complete
-  // note would be folded into "Claude Code notification" there, so draw it here.
-  on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
-    if (e.surface === 'terminal' || e.props.isSummary) return next(e)
-    const block = e.props.text.trim()
-    const last = await read($, lastReply)
-    if (!block || !last || !last.endsWith(block)) return next(e)
-    const rs = rows(await read($, limits), await $.clock.now())
-    if (rs.length === 0) return next(e)
-
-    // Apple-style activity rings, one per window: outer ring usage left, inner
-    // gray ring time left. Outer shorter than inner = spending faster than the
-    // window refills.
-    const { Box, Text, Svg } = $.ui.resolve(e)
-    return (
-      <Box flexDirection="column" gap="sm">
-        {await next(e)}
-        <Box gap="lg">
-          {rs.map(r => (
-            <Box key={r.name} gap="xs">
-              <Svg
-                source={ringSvg(r)}
-                alt={`${r.name}: ${r.left}% left${r.until ? `, resets in ${r.until}` : ''}`}
-                width={16}
-                height={16}
-              />
-              <Text dimColor>{r.name}</Text>
-              <Text color={r.color}>{r.left}%</Text>
-              {r.until ? <Text dimColor>⏲{r.until}</Text> : null}
-            </Box>
-          ))}
-        </Box>
-      </Box>
-    )
   })
 }
