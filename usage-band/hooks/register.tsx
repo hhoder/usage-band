@@ -167,7 +167,7 @@ export const register: Register = on => {
 
   // App sessions, local and cloud alike: the footer row, in the mode-label slot
   // left of the model name. The client cuts that slot at about 160px, so the
-  // date and time have a mod of their own beside it: `l`, in this repository.
+  // date and time have a mod of their own beside it: `date`, in this repository.
   on('ui.render', { component: 'SessionMode' }, async ($, e, next) => {
     if (e.surface === 'terminal') return next(e)
     const rs = rows(await read($, limits), await $.clock.now())

@@ -20,9 +20,9 @@ function clockText(now: number, fallbackZone: string): string {
   }
 }
 
-// The status line is always labelled with the plugin's name. A name takes only
-// lowercase letters, digits and hyphens, so this one is a single "l", which
-// reads as a rule before the date. Nothing in a terminal session.
+// The status line is always labelled with the plugin's name, so this one is
+// named "·" and the label reads as a separator. A marketplace installs no such
+// name: see the README for how it loads. Nothing in a terminal session.
 async function show($: EngineInterface, zone: string) {
   const surfaces = await $.session.surfaces()
   const isTerminalOnly = surfaces.length > 0 && surfaces.every(s => s === 'terminal')

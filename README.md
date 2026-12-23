@@ -3,13 +3,13 @@
 A Claude Code mod for the **Claude desktop app** that keeps your remaining plan usage and reset countdowns in view, so you don't have to open the avatar menu → Usage.
 
 ```
-l 2026.12.23 Wed 17:45    87% 4h35 · 96% 6d1h    Opus
+· 2026.12.23 Wed 17:45    87% 4h35 · 96% 6d1h    Opus
 ```
 
 Two mods share the footer row, between the branch and the model name, in local and cloud sessions alike. Nothing is drawn above the prompt, and the terminal shows nothing.
 
-- **`l`** (a lowercase L): date, weekday and time, moving each minute. It is the client's status line, which always starts with the plugin's name; a lone `l` reads as a rule before the date. It follows the machine's own time zone; where that is UTC, as in cloud sessions, its `timezone` option (default `Asia/Tokyo`).
-- **`usage-band`**: the readout described below. Installing it installs `l` too. The two are apart because the slot beside the model name is cut at about 160px.
+- **`date`**: date, weekday and time, moving each minute. It is the client's status line, which always starts with the plugin's name, so the plugin is named `·`. It follows the machine's own time zone; where that is UTC, as in cloud sessions, its `timezone` option (default `Asia/Tokyo`).
+- **`usage-band`**: the readout described below. The two are apart because the slot beside the model name is cut at about 160px.
 
 - First the 5-hour window, then the weekly one: percentage left, then time to its reset. Any other window the API reports is named.
 - The percentage is bold and colored: green > 50%, orange 20–50%, red < 20%.
@@ -38,6 +38,16 @@ claude plugin install usage-band --marketplace hhoder/usage-band
 ```
 
 In the desktop app, where `/plugin` does not run: click + next to the prompt box, then Plugins, Add marketplace with `hhoder/usage-band`, then Add plugin.
+
+### The date and time
+
+A marketplace installs no plugin named `·`, so `date` loads from its folder instead. Adding the marketplace has already downloaded it; name the folder in the `env` block of your user `settings.json` (on Windows `C:\\Users\\<you>\\.claude\\...`), then start a new session:
+
+```json
+{ "env": { "CLAUDE_CODE_PLUGIN_DIRS": "~/.claude/plugins/marketplaces/usage-band/date" } }
+```
+
+`claude plugin marketplace update usage-band` updates it along with the rest.
 
 ## License
 
