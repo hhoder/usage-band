@@ -23,35 +23,35 @@ async function start($: any, on: any, rateLimits: unknown[], surface = 'desktop'
 
 test('one gray line while there is enough of both', async ($, on) => {
   const s = await start($, on, [week(6), five(28)])
-  expect(s.status()).toBe(`${DATE} · 72% 4h00 · 94% 6d1h`)
+  expect(s.status()).toBe(`72% 4h00 · 94% 6d1h · ${DATE}`)
 })
 
 test('🔻 marks a window with 20% or less, in its place', async ($, on) => {
   const s = await start($, on, [five(80), week(6)])
-  expect(s.status()).toBe(`${DATE} · 🔻20% 4h00 · 94% 6d1h`)
+  expect(s.status()).toBe(`🔻20% 4h00 · 94% 6d1h · ${DATE}`)
 })
 
 test('both nearly used up', async ($, on) => {
   const s = await start($, on, [five(95), week(90, 3)])
-  expect(s.status()).toBe(`${DATE} · 🔻5% 4h00 · 🔻10% 3h00`)
+  expect(s.status()).toBe(`🔻5% 4h00 · 🔻10% 3h00 · ${DATE}`)
 })
 
 test('21% is not low yet', async ($, on) => {
   const s = await start($, on, [five(79), week(6)])
-  expect(s.status()).toBe(`${DATE} · 21% 4h00 · 94% 6d1h`)
+  expect(s.status()).toBe(`21% 4h00 · 94% 6d1h · ${DATE}`)
 })
 
 test('date and countdown move as the minute turns', async ($, on) => {
   const s = await start($, on, [five(28), week(6)])
   await s.clock.advance(4_000)
-  expect(s.status()).toBe('2026.12.23 Wed 17:37 · 72% 4h00 · 94% 6d1h')
+  expect(s.status()).toBe('72% 4h00 · 94% 6d1h · 2026.12.23 Wed 17:37')
   await s.clock.advance(60_000)
-  expect(s.status()).toBe('2026.12.23 Wed 17:38 · 72% 3h59 · 94% 6d0h')
+  expect(s.status()).toBe('72% 3h59 · 94% 6d0h · 2026.12.23 Wed 17:38')
 })
 
 test('before the first reply: last known figures, minus windows that have reset', async ($, on) => {
   const s = await start($, on, [], 'desktop', [five(28), { ...week(6), resetsAt: at(-HOUR) }])
-  expect(s.status()).toBe(`${DATE} · 5h 72% 4h00`)
+  expect(s.status()).toBe(`5h 72% 4h00 · ${DATE}`)
 })
 
 test('nothing in the terminal', async ($, on) => {

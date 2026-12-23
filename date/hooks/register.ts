@@ -4,7 +4,8 @@ import type { Register, EngineInterface } from 'claude-code'
 import type { Limit } from '../types'
 
 // One line in the footer, left of the model name:
-//   · 2026.12.23 Wed 18:11 · 72% 4h13 · 94% 6d0h
+//   · 72% 4h13 · 94% 6d0h · 2026.12.23 Wed 18:11
+// Usage leads, as a narrow window cuts the line from its end.
 // All of it is the client's status line, so it shares one font and baseline.
 // That line is gray and takes no color, but an emoji brings its own: 🔻
 // marks a window that is nearly used up. (The slot beside the model name does
@@ -65,7 +66,7 @@ async function show($: EngineInterface, zone: string) {
   const surfaces = await $.session.surfaces()
   const isTerminalOnly = surfaces.length > 0 && surfaces.every(s => s === 'terminal')
   const now = await $.clock.now()
-  const line = [clockText(now, zone), ...words(await read($, limits), now)].join(' · ')
+  const line = [...words(await read($, limits), now), clockText(now, zone)].join(' · ')
   $.ui.status(isTerminalOnly ? undefined : line)
 }
 
