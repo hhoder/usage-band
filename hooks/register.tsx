@@ -38,23 +38,27 @@ function untilText(ms: number): string {
   const m = Math.round(ms / 60000)
   const d = Math.floor(m / 1440)
   const h = Math.floor((m % 1440) / 60)
-  if (d > 0) return `${d}d${h}h`
+  if (d > 0) return `${d}d${h}h${m % 60}m`
   if (h > 0) return `${h}h${m % 60}m`
   return `${m}m`
 }
 
 // The footer slot beside the model name is cut at about 160px, so there the
-// countdown is shorter: 6d, 4h58, 23m.
+// countdown is packed, to the minute: 6d1h23, 4h58, 23m.
 function shortUntil(ms: number): string {
   if (!(ms > 0)) return 'now'
   const m = Math.round(ms / 60000)
-  if (m >= 1440) return `${Math.floor(m / 1440)}d`
-  if (m >= 60) return `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`
+  const d = Math.floor(m / 1440)
+  const clock = `${Math.floor((m % 1440) / 60)}h${String(m % 60).padStart(2, '0')}`
+  if (d > 0) return `${d}d${clock}`
+  if (m >= 60) return clock
   return `${m}m`
 }
 
 function rows(list: readonly Limit[], now: number): Row[] {
-  return list.map(l => {
+  const order = Object.keys(WINDOWS)
+  const rank = (l: Limit) => (order.includes(l.kind) ? order.indexOf(l.kind) : order.length)
+  return [...list].sort((a, b) => rank(a) - rank(b)).map(l => {
     const w = WINDOWS[l.kind] ?? { name: shortName(l.kind), ms: l.kind.startsWith('seven_day') ? 7 * 86400_000 : undefined }
     const left = Math.max(0, Math.min(100, Math.round(100 - l.percentUsed)))
     const toReset = l.resetsAt ? Date.parse(l.resetsAt) - now : NaN
@@ -89,11 +93,18 @@ function textLine(rs: Row[]): string {
     .join('   ')
 }
 
-// Label-free readout with the percentages highlighted.
+// The two everyday windows go unnamed: "7d" beside a "6d1h" countdown reads as
+// two durations. They keep one order, 5-hour then weekly; any other is named.
+const UNNAMED = new Set(['5h', '7d'])
+
+// Footer readout: percentage highlighted, then its countdown.
 function readout({ Box, Text }: Pick<ElementTable, 'Box' | 'Text'>, rs: Row[]) {
-  return rs.map(r => (
+  // Alone, a window has no order to be known by, so it keeps its name.
+  const isNamed = (r: Row) => rs.length < 2 || !UNNAMED.has(r.name)
+  return rs.map((r, i) => (
     <Box key={r.name} gap="xs">
-      <Text dimColor>{r.name}</Text>
+      {i > 0 ? <Text dimColor>·</Text> : null}
+      {isNamed(r) ? <Text dimColor>{r.name}</Text> : null}
       <Text bold color={r.color}>{r.left}%</Text>
       {r.short ? <Text dimColor>{r.short}</Text> : null}
     </Box>
@@ -124,6 +135,8 @@ const PANE = 'usage-band'
 const REMEMBERED = 'last-limits'
 
 export const register: Register = on => {
+  let tick: { cancel: () => void } | undefined
+
   on('session.start', async ($, e, next) => {
     const r = await next(e)
     await $.command.register({ name: 'usage-raw', description: 'Show raw rate-limit windows' })
@@ -131,6 +144,9 @@ export const register: Register = on => {
     const cloud = await $.fs.stat('/root/.ccr').then(() => true, () => false)
     await update($, isCloud, () => cloud)
     await refresh($)
+    // Countdowns are to the minute, so redraw them each minute while idle too.
+    tick?.cancel()
+    tick = $.clock.every(60_000, () => $.ui.invalidate('ui.render'))
     return r
   })
 

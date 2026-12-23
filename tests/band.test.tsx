@@ -1,4 +1,4 @@
-import { expect, test } from 'claude-code/testing'
+import { expect, mock, test } from 'claude-code/testing'
 
 const BAND = {
   plugin: 'usage-band',
@@ -59,7 +59,7 @@ test('usage pane is one text line on every surface', async ($, on) => {
       plugin: 'usage-band', component: 'Pane', requestId: 'usage-band', surface,
       props: { title: 'Usage', isFocused: false, bodyColumns: 40, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {} },
     })
-    expect(await ui.find({ type: 'Text', text: /7d .* 51% ⏲1d0h/ })).toBeTruthy()
+    expect(await ui.find({ type: 'Text', text: /7d .* 51% ⏲1d0h0m/ })).toBeTruthy()
     await ui.unmount()
   }
 })
@@ -74,7 +74,9 @@ test('cloud: footer row beside the model with highlighted percentages, no label'
     expect(await ui.find({ type: 'Text', text: /^40%$/ })).toBeTruthy()
     // Short countdowns, no clock glyph: the slot is cut at about 160px.
     expect(await ui.find({ type: 'Text', text: /^4h00$/ })).toBeTruthy()
-    expect(await ui.find({ type: 'Text', text: /^3d$/ })).toBeTruthy()
+    expect(await ui.find({ type: 'Text', text: /^3d0h00$/ })).toBeTruthy()
+    // No window names: a "7d" beside a countdown in days is easily misread.
+    expect(await ui.find({ type: 'Text', text: /^(5h|7d)$/ })).toBeFalsy()
     expect(await ui.find({ type: 'Text', text: /⏲/ })).toBeFalsy()
     expect(await ui.find({ type: 'Text', text: /usage-band/ })).toBeFalsy()
     await ui.unmount()
@@ -91,8 +93,26 @@ test('before the first reply: last known figures, minus windows that have reset'
   on('store.get', () => ({ value: LIMITS }) as any)
   on('state.set', (_, e: any) => { written.push(e); return { value: { isSet: true, version: 1 } } as any })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('clock.every', () => ({ value: undefined }) as any)
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   const text = JSON.stringify(written)
   expect(text).toMatch(/seven_day/)
   expect(/five_hour/.test(text)).toBe(false)
+})
+
+test('the countdown moves each minute with no reply', async ($, on) => {
+  const start = Date.parse('2026-11-09T00:00:00Z')
+  const clock = mock.clock(on, { now: start })
+  on('command.register', () => ({ value: { command: 'x' } }))
+  on('fs.stat', () => ({ value: {} }) as any)
+  on('ui.status', () => ({ value: undefined }))
+  on('store.set', () => ({ value: undefined }) as any)
+  on('session.usage', () => ({ value: { startedAt: 0, context: {}, rateLimits: LIMITS, cost: {} } }) as any)
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  const ui = await $.ui.mount({ plugin: 'usage-band', component: 'SessionMode', surface: 'desktop', props: { modes: [] } } as any)
+  expect(await ui.find({ type: 'Text', text: /^4h00$/ })).toBeTruthy()
+  await clock.advance(60_000)
+  expect(await ui.find({ type: 'Text', text: /^3h59$/ })).toBeTruthy()
+  await ui.unmount()
 })
