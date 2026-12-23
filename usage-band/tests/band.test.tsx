@@ -114,3 +114,13 @@ test('date, weekday and time lead, in the set zone where the machine runs on UTC
   expect(await ui.find({ type: 'Text', text: /^2026\.12\.23 Wed 17:36$/ })).toBeTruthy()
   await ui.unmount()
 })
+
+test('the badge holds date and usage, in the slot beside the model', async ($, on) => {
+  on('clock.now', () => ({ value: Date.parse('2026-11-09T00:00:00Z') }))
+  on('state.get', () => ({ value: { value: LIMITS, version: 1 } }))
+  const ui = await $.ui.mount({ plugin: 'usage-band', component: 'SessionMode', surface: 'desktop', props: { modes: [] } } as any)
+  const svg = await ui.find({ type: 'Svg' })
+  expect(JSON.stringify(svg)).toMatch(/2026\.11\.09 Mon 09:00/)
+  expect(JSON.stringify(svg)).toMatch(/40%.*4h00.*90%.*3d0h/)
+  await ui.unmount()
+})

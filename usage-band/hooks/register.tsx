@@ -110,6 +110,26 @@ function clockText(now: number, fallbackZone: string): string {
 // two durations. They keep one order, 5-hour then weekly; any other is named.
 const UNNAMED = new Set(['5h', '7d'])
 
+// Drawn as a picture, so in fixed colors: ones that read on light and dark.
+const INK = { success: '#1F9D3A', warning: '#D97706', error: '#DC2626', dim: '#8A8A8A' } as const
+
+// The footer badge: date over usage, two small rows in one slot. The client
+// cuts that slot at about 160px of width, which one row of all this exceeds.
+function badgeSvg(when: string, rs: Row[]): string {
+  const words = rs.map((r, i) =>
+    `${i > 0 ? ' · ' : ''}${rs.length < 2 || !UNNAMED.has(r.name) ? `${r.name.replace(/[<&]/g, '')} ` : ''}` +
+    `<tspan font-weight="700" fill="${INK[r.color]}">${r.left}%</tspan> ${r.short}`)
+  const row = (y: number, text: string) =>
+    `<text x="${BADGE.width}" y="${y}" text-anchor="end" fill="${INK.dim}">${text}</text>`
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${BADGE.width}" height="${BADGE.height}" ` +
+    `viewBox="0 0 ${BADGE.width} ${BADGE.height}" font-family="'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10.5">` +
+    (rs.length > 0 ? row(10.5, when) + row(23, words.join('')) : row(17, when)) +
+    `</svg>`
+  )
+}
+const BADGE = { width: 146, height: 27 }
+
 async function refresh($: EngineInterface, list?: readonly Limit[]) {
   const fresh = list ?? (await $.session.usage()).rateLimits
   const got = fresh.map((l: Limit): Limit => ({ ...l }))
@@ -208,6 +228,25 @@ export const register: Register = (on, options) => {
             {r.short ? <Text dimColor>{r.short}</Text> : null}
           </Box>
         ))}
+      </Box>
+    )
+  })
+
+  on('ui.render', { component: 'SessionMode' }, async ($, e, next) => {
+    if (e.surface === 'terminal') return next(e)
+    const now = await $.clock.now()
+    const rs = rows(await read($, limits), now)
+    const when = clockText(now, zone)
+    const { Box, Svg } = $.ui.resolve(e)
+    return (
+      <Box gap="md">
+        <Svg
+          source={badgeSvg(when, rs)}
+          alt={rs.map(r => `${r.left}% ${r.short}`).join(' · ') || when}
+          width={BADGE.width}
+          height={BADGE.height}
+        />
+        {await next(e)}
       </Box>
     )
   })
