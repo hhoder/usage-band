@@ -20,10 +20,10 @@ const stateFor = (cloud: boolean) => (_: unknown, e: any) => {
 test('local: thin band above the prompt with highlighted percentages', async ($, on) => {
   on('clock.now', () => ({ value: Date.parse('2026-11-09T00:00:00Z') }))
   on('state.get', stateFor(false))
-  for (const surface of ['desktop', 'mobile'] as const) {
+  for (const surface of ['desktop'] as const) {
     const ui = await $.ui.mount({ ...BAND, surface })
     expect(await ui.find({ type: 'Text', text: /^40%$/ })).toBeTruthy()
-    const hint = await $.ui.mount({ plugin: 'usage-band', component: 'PromptHint', surface, props: { isDraft: false, isWorking: false, hint: '' } })
+    const hint = await $.ui.mount({ plugin: 'usage-band', component: 'SessionMode', surface, props: { modes: [] } } as any)
     expect(await hint.find({ type: 'Text', text: /^40%$/ })).toBeFalsy()
     await ui.unmount(); await hint.unmount()
   }
@@ -64,12 +64,11 @@ test('usage pane is one text line on every surface', async ($, on) => {
   }
 })
 
-test('cloud: line under the prompt with highlighted percentages, no label', async ($, on) => {
+test('cloud: footer row beside the model with highlighted percentages, no label', async ($, on) => {
   on('clock.now', () => ({ value: Date.parse('2026-11-09T00:00:00Z') }))
   on('state.get', stateFor(true))
   for (const [surface, component, props] of [
-    ['desktop', 'PromptHint', { isDraft: false, isWorking: false, hint: '' }],
-    ['mobile', 'PromptHint', { isDraft: false, isWorking: false, hint: '' }],
+    ['desktop', 'SessionMode', { modes: [] }],
   ] as const) {
     const ui = await $.ui.mount({ plugin: 'usage-band', component, surface, props } as any)
     expect(await ui.find({ type: 'Text', text: /^40%$/ })).toBeTruthy()

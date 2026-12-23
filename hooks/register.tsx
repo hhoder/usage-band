@@ -92,7 +92,7 @@ async function refresh($: EngineInterface, list?: readonly Limit[]) {
   const got = list ?? (await $.session.usage()).rateLimits
   await update($, limits, () => got.map((l: Limit) => ({ ...l })))
   // The plain status line carries the plugin's name as a label, so it stays
-  // empty; the PromptHint hook below draws the readout instead.
+  // empty; the render hooks below draw the readout instead.
   $.ui.status(undefined)
 }
 
@@ -144,17 +144,16 @@ export const register: Register = on => {
     return r
   })
 
-  // Cloud sessions: the hint line under the prompt. (The footer row beside the
-  // model name is not drawn for plugins in cloud sessions, so it is not used.)
-  on('ui.render', { component: 'PromptHint' }, async ($, e, next) => {
+  // Cloud sessions: the footer row, left of the model name (the mode-label slot).
+  on('ui.render', { component: 'SessionMode' }, async ($, e, next) => {
     if (e.surface === 'terminal' || !(await read($, isCloud))) return next(e)
     const rs = rows(await read($, limits), await $.clock.now())
     if (rs.length === 0) return next(e)
     const { Box } = $.ui.resolve(e)
     return (
       <Box gap="md">
-        {await next(e)}
         {readout($.ui.resolve(e), rs)}
+        {await next(e)}
       </Box>
     )
   })

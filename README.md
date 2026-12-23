@@ -10,7 +10,7 @@ A Claude Code mod for the **Claude desktop app** that keeps your remaining plan 
 - `│` is a time cursor: how much of the window has elapsed. `⚡` appears when usage runs more than 10 points ahead of elapsed time.
 - `⏲` is the countdown to reset.
 - **Local sessions** (desktop app): one thin band above the prompt, a slim level bar per window with the remaining percentage bold and colored (green > 50%, orange 20–50%, red < 20%) and the reset countdown.
-- **Cloud sessions**: the same readout without bars on the line under the prompt, with no plugin label. The terminal shows nothing.
+- **Cloud sessions**: the same readout without bars on the footer row, left of the model name, with no plugin label. The terminal shows nothing.
 - A **Usage** side pane (same line, opened only by `/usage-pane`).
 - `/usage-pane` opens the pane, or prints the usage line where panes aren't supported. `/usage-raw` prints the raw rate-limit windows.
 
