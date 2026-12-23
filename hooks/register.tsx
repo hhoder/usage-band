@@ -38,20 +38,18 @@ function untilText(ms: number): string {
   const m = Math.round(ms / 60000)
   const d = Math.floor(m / 1440)
   const h = Math.floor((m % 1440) / 60)
-  if (d > 0) return `${d}d${h}h${m % 60}m`
+  if (d > 0) return `${d}d${h}h`
   if (h > 0) return `${h}h${m % 60}m`
   return `${m}m`
 }
 
 // The footer slot beside the model name is cut at about 160px, so there the
-// countdown is packed, to the minute: 6d1h23, 4h58, 23m.
+// countdown is packed: 6d1h, and to the minute in the last day: 23h10, 4h58, 23m.
 function shortUntil(ms: number): string {
   if (!(ms > 0)) return 'now'
   const m = Math.round(ms / 60000)
-  const d = Math.floor(m / 1440)
-  const clock = `${Math.floor((m % 1440) / 60)}h${String(m % 60).padStart(2, '0')}`
-  if (d > 0) return `${d}d${clock}`
-  if (m >= 60) return clock
+  if (m >= 1440) return `${Math.floor(m / 1440)}d${Math.floor((m % 1440) / 60)}h`
+  if (m >= 60) return `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`
   return `${m}m`
 }
 
