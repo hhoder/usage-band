@@ -1,0 +1,10 @@
+{
+  "name": "usage-band",
+  "version": "0.18.0",
+  "description": "Remaining usage and reset countdowns beside the model name in the desktop app",
+  "license": "MIT",
+  "types": "./types/index.d.ts",
+  "dependencies": [
+    "now"
+  ]
+}
