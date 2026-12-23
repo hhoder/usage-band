@@ -86,6 +86,26 @@ function textLine(rs: Row[]): string {
     .join('   ')
 }
 
+// The clock's zone: this machine's own, unless it is set to UTC as cloud
+// containers are; then the one the person set (`timezone` in the plugin config).
+function clockText(now: number, fallbackZone: string): string {
+  const format = (timeZone: string) => {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone, hourCycle: 'h23', weekday: 'short',
+      year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+    }).formatToParts(now)
+    const get = (type: string) => parts.find(part => part.type === type)?.value ?? ''
+    return `${get('year')}.${get('month')}.${get('day')} ${get('weekday')} ${get('hour')}:${get('minute')}`
+  }
+  const own = Intl.DateTimeFormat().resolvedOptions().timeZone
+  if (own && !/^(Etc\/)?(UTC|GMT)$/.test(own)) return format(own)
+  try {
+    return format(fallbackZone)
+  } catch {
+    return format('UTC') // not a zone name
+  }
+}
+
 // The two everyday windows go unnamed: "7d" beside a "6d1h" countdown reads as
 // two durations. They keep one order, 5-hour then weekly; any other is named.
 const UNNAMED = new Set(['5h', '7d'])
@@ -113,7 +133,8 @@ async function refresh($: EngineInterface, list?: readonly Limit[]) {
 const PANE = 'usage-band'
 const REMEMBERED = 'last-limits'
 
-export const register: Register = on => {
+export const register: Register = (on, options) => {
+  const zone = typeof options.timezone === 'string' ? options.timezone : 'UTC'
   let tick: { cancel: () => void } | undefined
 
   on('session.start', async ($, e, next) => {
@@ -165,27 +186,28 @@ export const register: Register = on => {
     return r
   })
 
-  // App sessions, local and cloud alike: the footer row, in the mode-label slot
-  // left of the model name. The client cuts that slot at about 160px, so the
-  // date and time have a mod of their own beside it: `now`, in this repository.
-  on('ui.render', { component: 'SessionMode' }, async ($, e, next) => {
+  // App sessions, local and cloud alike: one line of its own under the prompt.
+  // (On the row above, the slot beside the model name is cut at about 160px, too
+  // narrow for a date, and the status line always leads with the plugin's name.)
+  on('ui.render', { component: 'PromptHint' }, async ($, e, next) => {
     if (e.surface === 'terminal') return next(e)
-    const rs = rows(await read($, limits), await $.clock.now())
-    if (rs.length === 0) return next(e)
+    const now = await $.clock.now()
+    const rs = rows(await read($, limits), now)
     // Alone, a window has no order to be known by, so it keeps its name.
     const isNamed = (r: Row) => rs.length < 2 || !UNNAMED.has(r.name)
     const { Box, Text } = $.ui.resolve(e)
     return (
       <Box gap="md">
-        {rs.map((r, i) => (
+        {await next(e)}
+        <Text>{clockText(now, zone)}</Text>
+        {rs.map(r => (
           <Box key={r.name} gap="xs">
-            {i > 0 ? <Text dimColor>·</Text> : null}
+            <Text dimColor>·</Text>
             {isNamed(r) ? <Text dimColor>{r.name}</Text> : null}
             <Text bold color={r.color}>{r.left}%</Text>
             {r.short ? <Text dimColor>{r.short}</Text> : null}
           </Box>
         ))}
-        {await next(e)}
       </Box>
     )
   })

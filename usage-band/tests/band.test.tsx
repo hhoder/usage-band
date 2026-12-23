@@ -36,11 +36,11 @@ test('usage pane is one text line on every surface', async ($, on) => {
   }
 })
 
-test('footer row beside the model with highlighted percentages, no label', async ($, on) => {
+test('line under the prompt with highlighted percentages, no label', async ($, on) => {
   on('clock.now', () => ({ value: Date.parse('2026-11-09T00:00:00Z') }))
   on('state.get', () => ({ value: { value: LIMITS, version: 1 } }))
   for (const [surface, component, props] of [
-    ['desktop', 'SessionMode', { modes: [] }],
+    ['desktop', 'PromptHint', { isDraft: false, isWorking: false, hint: '' }],
   ] as const) {
     const ui = await $.ui.mount({ plugin: 'usage-band', component, surface, props } as any)
     expect(await ui.find({ type: 'Text', text: /^40%$/ })).toBeTruthy()
@@ -80,7 +80,7 @@ test('the countdown moves each minute with no reply', async ($, on) => {
   on('session.usage', () => ({ value: { startedAt: 0, context: {}, rateLimits: LIMITS, cost: {} } }) as any)
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
-  const ui = await $.ui.mount({ plugin: 'usage-band', component: 'SessionMode', surface: 'desktop', props: { modes: [] } } as any)
+  const ui = await $.ui.mount({ plugin: 'usage-band', component: 'PromptHint', surface: 'desktop', props: { isDraft: false, isWorking: false, hint: '' } } as any)
   expect(await ui.find({ type: 'Text', text: /^4h00$/ })).toBeTruthy()
   await clock.advance(60_000)
   expect(await ui.find({ type: 'Text', text: /^3h59$/ })).toBeTruthy()
@@ -98,8 +98,19 @@ test('hours beyond a day, minutes within the last one', async ($, on) => {
     ['2026-11-09T00:23:00Z', /^23m$/],
   ] as const) {
     resets = resetsAt
-    const ui = await $.ui.mount({ plugin: 'usage-band', component: 'SessionMode', surface: 'desktop', props: { modes: [] } } as any)
+    const ui = await $.ui.mount({ plugin: 'usage-band', component: 'PromptHint', surface: 'desktop', props: { isDraft: false, isWorking: false, hint: '' } } as any)
     expect(await ui.find({ type: 'Text', text: shown })).toBeTruthy()
     await ui.unmount()
   }
+})
+
+const footer = { plugin: 'usage-band', component: 'PromptHint', surface: 'desktop', props: { isDraft: false, isWorking: false, hint: '' } } as any
+
+test('date, weekday and time lead, in the set zone where the machine runs on UTC', async ($, on) => {
+  on('clock.now', () => ({ value: Date.parse('2026-12-23T08:36:56Z') }))
+  on('state.get', () => ({ value: { value: [], version: 1 } }))
+  const ui = await $.ui.mount(footer)
+  // Drawn even with no usage data yet.
+  expect(await ui.find({ type: 'Text', text: /^2026\.12\.23 Wed 17:36$/ })).toBeTruthy()
+  await ui.unmount()
 })
