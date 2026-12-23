@@ -24,7 +24,6 @@ type Row = {
   left: number
   elapsed?: number
   until: string
-  short: string
   color: 'success' | 'warning' | 'error'
   fast: boolean
 }
@@ -36,15 +35,6 @@ function untilText(ms: number): string {
   const h = Math.floor((m % 1440) / 60)
   if (d > 0) return `${d}d${h}h`
   if (h > 0) return `${h}h${m % 60}m`
-  return `${m}m`
-}
-
-// The footer's countdown, packed: 6d1h, and to the minute in the last day: 23h10, 4h58, 23m.
-function shortUntil(ms: number): string {
-  if (!(ms > 0)) return 'now'
-  const m = Math.round(ms / 60000)
-  if (m >= 1440) return `${Math.floor(m / 1440)}d${Math.floor((m % 1440) / 60)}h`
-  if (m >= 60) return `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`
   return `${m}m`
 }
 
@@ -62,7 +52,6 @@ function rows(list: readonly Limit[], now: number): Row[] {
       left,
       elapsed,
       until: Number.isNaN(toReset) ? '' : untilText(toReset),
-      short: Number.isNaN(toReset) ? '' : shortUntil(toReset),
       color: left > 50 ? 'success' : left > 20 ? 'warning' : 'error',
       fast: elapsed !== undefined && l.percentUsed > elapsed + 10,
     }
@@ -86,47 +75,19 @@ function textLine(rs: Row[]): string {
     .join('   ')
 }
 
-// The two everyday windows go unnamed: "7d" beside a "6d1h" countdown reads as
-// two durations. They keep one order, 5-hour then weekly; any other is named.
-const UNNAMED = new Set(['5h', '7d'])
-
 async function refresh($: EngineInterface, list?: readonly Limit[]) {
-  const fresh = list ?? (await $.session.usage()).rateLimits
-  const got = fresh.map((l: Limit): Limit => ({ ...l }))
-  if (got.length > 0) {
-    // Best effort: a store that cannot be written must not hide the readout.
-    await $.store.set(REMEMBERED, got).catch(() => undefined)
-  } else {
-    // No reply yet in this session: show the last known figures, leaving out
-    // any window that has reset since, as its figure no longer holds.
-    const now = await $.clock.now()
-    const stored: unknown = await $.store.get(REMEMBERED).catch(() => undefined)
-    const last = Array.isArray(stored) ? (stored as Limit[]) : []
-    got.push(...last.filter(l => l.resetsAt !== undefined && Date.parse(l.resetsAt) > now))
-  }
-  await update($, limits, () => got)
-  // The plain status line carries the plugin's name as a label, so it stays
-  // empty; the render hooks below draw the readout instead.
-  $.ui.status(undefined)
+  const got = list ?? (await $.session.usage()).rateLimits
+  await update($, limits, () => got.map((l: Limit): Limit => ({ ...l })))
 }
 
 const PANE = 'usage-band'
-const REMEMBERED = 'last-limits'
 
 export const register: Register = on => {
-  let tick: { cancel: () => void } | undefined
-
   on('session.start', async ($, e, next) => {
     const r = await next(e)
     await $.command.register({ name: 'usage-raw', description: 'Show raw rate-limit windows' })
     await $.command.register({ name: 'usage-pane', description: 'Open the usage pane' })
     await refresh($)
-    // Clock and countdowns are to the minute: redraw as each minute turns.
-    tick?.cancel()
-    tick = $.clock.after(60_000 - ((await $.clock.now()) % 60_000), () => {
-      $.ui.invalidate('ui.render')
-      tick = $.clock.every(60_000, () => $.ui.invalidate('ui.render'))
-    })
     return r
   })
 
@@ -163,30 +124,5 @@ export const register: Register = on => {
     const r = await next(e)
     await refresh($)
     return r
-  })
-
-  // App sessions, local and cloud alike: the footer row, in the mode-label slot
-  // left of the model name. The client cuts that slot at about 160px, so the
-  // date and time have a mod of their own beside it: `date`, in this repository.
-  on('ui.render', { component: 'SessionMode' }, async ($, e, next) => {
-    if (e.surface === 'terminal') return next(e)
-    const rs = rows(await read($, limits), await $.clock.now())
-    if (rs.length === 0) return next(e)
-    // Alone, a window has no order to be known by, so it keeps its name.
-    const isNamed = (r: Row) => rs.length < 2 || !UNNAMED.has(r.name)
-    const { Box, Text } = $.ui.resolve(e)
-    return (
-      <Box gap="md">
-        {rs.map((r, i) => (
-          <Box key={r.name} gap="xs">
-            {i > 0 ? <Text dimColor size="caption">·</Text> : null}
-            {isNamed(r) ? <Text dimColor size="caption">{r.name}</Text> : null}
-            <Text weight="semibold" tabular size="caption" color={r.color}>{r.left}%</Text>
-            {r.short ? <Text dimColor tabular size="caption">{r.short}</Text> : null}
-          </Box>
-        ))}
-        {await next(e)}
-      </Box>
-    )
   })
 }
