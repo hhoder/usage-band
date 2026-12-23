@@ -95,7 +95,7 @@ function clockText(now: number, fallbackZone: string): string {
       year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
     }).formatToParts(now)
     const get = (type: string) => parts.find(part => part.type === type)?.value ?? ''
-    return `${get('year')}-${get('month')}-${get('day')} ${get('weekday')} ${get('hour')}:${get('minute')}`
+    return `${get('year')}.${get('month')}.${get('day')} ${get('weekday')} ${get('hour')}:${get('minute')}`
   }
   const own = Intl.DateTimeFormat().resolvedOptions().timeZone
   if (own && !/^(Etc\/)?(UTC|GMT)$/.test(own)) return format(own)

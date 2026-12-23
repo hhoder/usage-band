@@ -111,6 +111,6 @@ test('date, weekday and time lead, in the set zone where the machine runs on UTC
   on('state.get', () => ({ value: { value: [], version: 1 } }))
   const ui = await $.ui.mount(footer)
   // Drawn even with no usage data yet.
-  expect(await ui.find({ type: 'Text', text: /^2026-12-23 Wed 17:36$/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /^2026\.12\.23 Wed 17:36$/ })).toBeTruthy()
   await ui.unmount()
 })

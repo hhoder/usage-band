@@ -3,7 +3,7 @@
 A Claude Code mod for the **Claude desktop app** that keeps your remaining plan usage and reset countdowns in view, so you don't have to open the avatar menu → Usage.
 
 ```
-2026-12-23 Wed 17:36 · 96% 4h51 · 97% 6d1h
+2026.12.23 Wed 17:36 · 96% 4h51 · 97% 6d1h
 ```
 
 - Shown on one line under the prompt, in local and cloud sessions alike. Nothing is drawn above the prompt, and the terminal shows nothing.
