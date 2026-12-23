@@ -76,3 +76,19 @@ test('cloud: footer row beside the model with highlighted percentages, no label'
     await ui.unmount()
   }
 })
+
+test('before the first reply: last known figures, minus windows that have reset', async ($, on) => {
+  const written: any[] = []
+  on('clock.now', () => ({ value: Date.parse('2026-11-09T05:00:00Z') }))
+  on('command.register', () => ({ value: { command: 'x' } }))
+  on('fs.stat', () => ({ deny: 'ENOENT' }))
+  on('ui.status', () => ({ value: undefined }))
+  on('session.usage', () => ({ value: { startedAt: 0, context: {}, rateLimits: [], cost: {} } }) as any)
+  on('store.get', () => ({ value: LIMITS }) as any)
+  on('state.set', (_, e: any) => { written.push(e); return { value: { isSet: true, version: 1 } } as any })
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  const text = JSON.stringify(written)
+  expect(text).toMatch(/seven_day/)
+  expect(/five_hour/.test(text)).toBe(false)
+})

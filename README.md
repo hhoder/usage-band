@@ -14,7 +14,7 @@ A Claude Code mod for the **Claude desktop app** that keeps your remaining plan 
 - A **Usage** side pane (same line, opened only by `/usage-pane`).
 - `/usage-pane` opens the pane, or prints the usage line where panes aren't supported. `/usage-raw` prints the raw rate-limit windows.
 
-Data refreshes at session start, after every turn, and whenever a window moves a whole point. It appears after the session's first response.
+Data refreshes at session start, after every turn, and whenever a window moves a whole point. Before a session's first response it shows the last known figures from the same machine (a new cloud container has none, so there it appears after the first response).
 
 Bar design inspired by [sirmalloc/ccstatusline](https://github.com/sirmalloc/ccstatusline).
 

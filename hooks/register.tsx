@@ -9,7 +9,7 @@ import type { Limit } from '../types'
 const limits = atom({ plugin: 'usage-band', key: 'limits' } as const, [] as Limit[])
 
 // True in a Claude Code cloud session (its container has /root/.ccr). Local
-// sessions get the band above the prompt; cloud ones the line under it.
+// sessions get the band above the prompt; cloud ones the footer row beside the model name.
 const isCloud = atom({ plugin: 'usage-band', key: 'isCloud' } as const, false)
 
 const WINDOWS: Record<string, { name: string; ms?: number }> = {
@@ -89,14 +89,27 @@ function readout({ Box, Text }: Pick<ElementTable, 'Box' | 'Text'>, rs: Row[]) {
 }
 
 async function refresh($: EngineInterface, list?: readonly Limit[]) {
-  const got = list ?? (await $.session.usage()).rateLimits
-  await update($, limits, () => got.map((l: Limit) => ({ ...l })))
+  const fresh = list ?? (await $.session.usage()).rateLimits
+  const got = fresh.map((l: Limit): Limit => ({ ...l }))
+  if (got.length > 0) {
+    // Best effort: a store that cannot be written must not hide the readout.
+    await $.store.set(REMEMBERED, got).catch(() => undefined)
+  } else {
+    // No reply yet in this session: show the last known figures, leaving out
+    // any window that has reset since, as its figure no longer holds.
+    const now = await $.clock.now()
+    const stored: unknown = await $.store.get(REMEMBERED).catch(() => undefined)
+    const last = Array.isArray(stored) ? (stored as Limit[]) : []
+    got.push(...last.filter(l => l.resetsAt !== undefined && Date.parse(l.resetsAt) > now))
+  }
+  await update($, limits, () => got)
   // The plain status line carries the plugin's name as a label, so it stays
   // empty; the render hooks below draw the readout instead.
   $.ui.status(undefined)
 }
 
 const PANE = 'usage-band'
+const REMEMBERED = 'last-limits'
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
