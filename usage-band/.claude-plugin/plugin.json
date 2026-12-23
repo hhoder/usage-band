@@ -1,6 +1,6 @@
 {
   "name": "usage-band",
-  "version": "0.21.0",
+  "version": "0.22.0",
   "description": "Remaining usage and reset countdowns beside the model name in the desktop app",
   "license": "MIT",
   "types": "./types/index.d.ts"

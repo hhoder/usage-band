@@ -12,7 +12,7 @@ Two mods share the footer row, between the branch and the model name, in local a
 - **`usage-band`**: the readout described below. The two are apart because the slot beside the model name is cut at about 160px.
 
 - First the 5-hour window, then the weekly one: percentage left, then time to its reset. Any other window the API reports is named.
-- The percentage is bold and colored: green > 50%, orange 20–50%, red < 20%.
+- Set in the smallest type size, with digits of one width. The percentage is bold and colored: green > 50%, orange 20–50%, red < 20%.
 - Countdown: days and hours beyond a day (`6d1h`), hours and minutes within the last one (`4h56`, `23m`). It moves each minute.
 - A **Usage** side pane with character bars, opened only by `/usage-pane`; `│` there marks how much of the window has passed, `⚡` usage running ahead of it.
 - `/usage-pane` opens the pane, or prints the usage line where panes aren't supported. `/usage-raw` prints the raw rate-limit windows.

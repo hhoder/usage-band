@@ -179,10 +179,10 @@ export const register: Register = on => {
       <Box gap="md">
         {rs.map((r, i) => (
           <Box key={r.name} gap="xs">
-            {i > 0 ? <Text dimColor>·</Text> : null}
-            {isNamed(r) ? <Text dimColor>{r.name}</Text> : null}
-            <Text bold color={r.color}>{r.left}%</Text>
-            {r.short ? <Text dimColor>{r.short}</Text> : null}
+            {i > 0 ? <Text dimColor size="caption">·</Text> : null}
+            {isNamed(r) ? <Text dimColor size="caption">{r.name}</Text> : null}
+            <Text weight="semibold" tabular size="caption" color={r.color}>{r.left}%</Text>
+            {r.short ? <Text dimColor tabular size="caption">{r.short}</Text> : null}
           </Box>
         ))}
         {await next(e)}
