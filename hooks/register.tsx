@@ -39,8 +39,7 @@ function untilText(ms: number): string {
   return `${m}m`
 }
 
-// The footer slot beside the model name is cut at about 160px, so there the
-// countdown is packed: 6d1h, and to the minute in the last day: 23h10, 4h58, 23m.
+// The footer's countdown, packed: 6d1h, and to the minute in the last day: 23h10, 4h58, 23m.
 function shortUntil(ms: number): string {
   if (!(ms > 0)) return 'now'
   const m = Math.round(ms / 60000)
@@ -90,8 +89,14 @@ function textLine(rs: Row[]): string {
 // The clock's zone: this machine's own, unless it is set to UTC as cloud
 // containers are; then the one the person set (`timezone` in the plugin config).
 function clockText(now: number, fallbackZone: string): string {
-  const format = (timeZone: string) =>
-    new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now)
+  const format = (timeZone: string) => {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone, hourCycle: 'h23', weekday: 'short',
+      year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+    }).formatToParts(now)
+    const get = (type: string) => parts.find(part => part.type === type)?.value ?? ''
+    return `${get('year')}-${get('month')}-${get('day')} ${get('weekday')} ${get('hour')}:${get('minute')}`
+  }
   const own = Intl.DateTimeFormat().resolvedOptions().timeZone
   if (own && !/^(Etc\/)?(UTC|GMT)$/.test(own)) return format(own)
   try {
@@ -104,28 +109,6 @@ function clockText(now: number, fallbackZone: string): string {
 // The two everyday windows go unnamed: "7d" beside a "6d1h" countdown reads as
 // two durations. They keep one order, 5-hour then weekly; any other is named.
 const UNNAMED = new Set(['5h', '7d'])
-
-// What the footer slot holds before the client cuts it, in characters: "17:36
-// 96% 4h51 97% 6d1h" measures about 155px of its 160.
-const FITS = 23
-
-type Cell = { name: string; percent: string; color: Row['color']; until: string }
-
-// The footer's words. Over the limit, the last countdown keeps its largest
-// unit alone (6d23h as 6d, 23h10 as 23h), so that nothing is cut mid-figure.
-function footerCells(clock: string, rs: Row[]): Cell[] {
-  // Alone, a window has no order to be known by, so it keeps its name.
-  const cells = rs.map(r => ({
-    name: rs.length < 2 || !UNNAMED.has(r.name) ? r.name : '',
-    percent: `${r.left}%`,
-    color: r.color,
-    until: r.short,
-  }))
-  const words = [clock, ...cells.flatMap(c => [c.name, c.percent, c.until])].filter(Boolean)
-  const last = cells[cells.length - 1]
-  if (last && words.join(' ').length > FITS) last.until = last.until.replace(/^(\d+[dh]).+$/, '$1')
-  return cells
-}
 
 async function refresh($: EngineInterface, list?: readonly Limit[]) {
   const fresh = list ?? (await $.session.usage()).rateLimits
@@ -203,24 +186,27 @@ export const register: Register = (on, options) => {
     return r
   })
 
-  // App sessions, local and cloud alike: the footer row, left of the model name (the mode-label slot).
-  on('ui.render', { component: 'SessionMode' }, async ($, e, next) => {
+  // App sessions, local and cloud alike: one line of its own under the prompt.
+  // (The slot beside the model name is cut at about 160px, too narrow for a date.)
+  on('ui.render', { component: 'PromptHint' }, async ($, e, next) => {
     if (e.surface === 'terminal') return next(e)
     const now = await $.clock.now()
-    const clock = clockText(now, zone)
-    const cells = footerCells(clock, rows(await read($, limits), now))
+    const rs = rows(await read($, limits), now)
+    // Alone, a window has no order to be known by, so it keeps its name.
+    const isNamed = (r: Row) => rs.length < 2 || !UNNAMED.has(r.name)
     const { Box, Text } = $.ui.resolve(e)
     return (
       <Box gap="md">
-        <Text>{clock}</Text>
-        {cells.map((c, i) => (
-          <Box key={`window-${i}`} gap="xs">
-            {c.name ? <Text dimColor>{c.name}</Text> : null}
-            <Text bold color={c.color}>{c.percent}</Text>
-            {c.until ? <Text dimColor>{c.until}</Text> : null}
+        {await next(e)}
+        <Text>{clockText(now, zone)}</Text>
+        {rs.map(r => (
+          <Box key={r.name} gap="xs">
+            <Text dimColor>·</Text>
+            {isNamed(r) ? <Text dimColor>{r.name}</Text> : null}
+            <Text bold color={r.color}>{r.left}%</Text>
+            {r.short ? <Text dimColor>{r.short}</Text> : null}
           </Box>
         ))}
-        {await next(e)}
       </Box>
     )
   })
