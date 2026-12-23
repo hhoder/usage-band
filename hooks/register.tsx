@@ -8,10 +8,6 @@ import type { Limit } from '../types'
 
 const limits = atom({ plugin: 'usage-band', key: 'limits' } as const, [] as Limit[])
 
-// True in a Claude Code cloud session (its container has /root/.ccr). Local
-// sessions get the band above the prompt; cloud ones the footer row beside the model name.
-const isCloud = atom({ plugin: 'usage-band', key: 'isCloud' } as const, false)
-
 const WINDOWS: Record<string, { name: string; ms?: number }> = {
   five_hour: { name: '5h', ms: 5 * 3600_000 },
   seven_day: { name: '7d', ms: 7 * 86400_000 },
@@ -139,8 +135,6 @@ export const register: Register = on => {
     const r = await next(e)
     await $.command.register({ name: 'usage-raw', description: 'Show raw rate-limit windows' })
     await $.command.register({ name: 'usage-pane', description: 'Open the usage pane' })
-    const cloud = await $.fs.stat('/root/.ccr').then(() => true, () => false)
-    await update($, isCloud, () => cloud)
     await refresh($)
     // Countdowns are to the minute, so redraw them each minute while idle too.
     tick?.cancel()
@@ -183,9 +177,9 @@ export const register: Register = on => {
     return r
   })
 
-  // Cloud sessions: the footer row, left of the model name (the mode-label slot).
+  // App sessions, local and cloud alike: the footer row, left of the model name (the mode-label slot).
   on('ui.render', { component: 'SessionMode' }, async ($, e, next) => {
-    if (e.surface === 'terminal' || !(await read($, isCloud))) return next(e)
+    if (e.surface === 'terminal') return next(e)
     const rs = rows(await read($, limits), await $.clock.now())
     if (rs.length === 0) return next(e)
     const { Box } = $.ui.resolve(e)
@@ -193,31 +187,6 @@ export const register: Register = on => {
       <Box gap="md">
         {readout($.ui.resolve(e), rs)}
         {await next(e)}
-      </Box>
-    )
-  })
-
-  // Local sessions: the band above the prompt, one row; a thin level bar per
-  // window with its remaining percentage highlighted.
-  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    if (e.surface === 'terminal' || e.props.hasSurvey || (await read($, isCloud))) return next(e)
-    const rs = rows(await read($, limits), await $.clock.now())
-    if (rs.length === 0) return next(e)
-    const { Box, Text } = $.ui.resolve(e)
-    return (
-      <Box gap="lg">
-        {rs.map(r => (
-          <Box key={r.name} gap="sm" flexGrow={1}>
-            <Text dimColor>{r.name}</Text>
-            <Box flexGrow={1} flexDirection="column" justifyContent="center">
-              <Box width="100%" height={0.12} backgroundColor="promptBorder">
-                <Box width={`${r.left}%`} height={0.12} backgroundColor={r.color} />
-              </Box>
-            </Box>
-            <Text bold color={r.color}>{r.left}%</Text>
-            {r.until ? <Text dimColor>⏲{r.until}</Text> : null}
-          </Box>
-        ))}
       </Box>
     )
   })

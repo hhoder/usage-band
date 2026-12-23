@@ -2,6 +2,6 @@ export type Limit = { kind: string; percentUsed: number; resetsAt?: string }
 
 declare module 'claude-code' {
   interface PluginState {
-    'usage-band': { limits: Limit[]; isCloud: boolean }
+    'usage-band': { limits: Limit[] }
   }
 }
