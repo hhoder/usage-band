@@ -72,6 +72,10 @@ test('cloud: footer row beside the model with highlighted percentages, no label'
   ] as const) {
     const ui = await $.ui.mount({ plugin: 'usage-band', component, surface, props } as any)
     expect(await ui.find({ type: 'Text', text: /^40%$/ })).toBeTruthy()
+    // Short countdowns, no clock glyph: the slot is cut at about 160px.
+    expect(await ui.find({ type: 'Text', text: /^4h00$/ })).toBeTruthy()
+    expect(await ui.find({ type: 'Text', text: /^3d$/ })).toBeTruthy()
+    expect(await ui.find({ type: 'Text', text: /⏲/ })).toBeFalsy()
     expect(await ui.find({ type: 'Text', text: /usage-band/ })).toBeFalsy()
     await ui.unmount()
   }

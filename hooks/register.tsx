@@ -28,6 +28,7 @@ type Row = {
   left: number
   elapsed?: number
   until: string
+  short: string
   color: 'success' | 'warning' | 'error'
   fast: boolean
 }
@@ -39,6 +40,16 @@ function untilText(ms: number): string {
   const h = Math.floor((m % 1440) / 60)
   if (d > 0) return `${d}d${h}h`
   if (h > 0) return `${h}h${m % 60}m`
+  return `${m}m`
+}
+
+// The footer slot beside the model name is cut at about 160px, so there the
+// countdown is shorter: 6d, 4h58, 23m.
+function shortUntil(ms: number): string {
+  if (!(ms > 0)) return 'now'
+  const m = Math.round(ms / 60000)
+  if (m >= 1440) return `${Math.floor(m / 1440)}d`
+  if (m >= 60) return `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`
   return `${m}m`
 }
 
@@ -54,6 +65,7 @@ function rows(list: readonly Limit[], now: number): Row[] {
       left,
       elapsed,
       until: Number.isNaN(toReset) ? '' : untilText(toReset),
+      short: Number.isNaN(toReset) ? '' : shortUntil(toReset),
       color: left > 50 ? 'success' : left > 20 ? 'warning' : 'error',
       fast: elapsed !== undefined && l.percentUsed > elapsed + 10,
     }
@@ -83,7 +95,7 @@ function readout({ Box, Text }: Pick<ElementTable, 'Box' | 'Text'>, rs: Row[]) {
     <Box key={r.name} gap="xs">
       <Text dimColor>{r.name}</Text>
       <Text bold color={r.color}>{r.left}%</Text>
-      {r.until ? <Text dimColor>⏲{r.until}</Text> : null}
+      {r.short ? <Text dimColor>{r.short}</Text> : null}
     </Box>
   ))
 }
