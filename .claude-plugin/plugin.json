@@ -1,1 +1,15 @@
-{ "name": "usage-band", "version": "0.15.0", "description": "Remaining usage and reset countdowns in the desktop app status line", "license": "MIT", "types": "./types/index.d.ts" }
+{
+  "name": "usage-band",
+  "version": "0.16.0",
+  "description": "Remaining usage and reset countdowns in the desktop app status line",
+  "license": "MIT",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "timezone": {
+      "type": "string",
+      "title": "Clock time zone",
+      "description": "IANA zone name for the clock where the machine itself runs on UTC, as cloud sessions do. Elsewhere the machine's own zone is used.",
+      "default": "Asia/Tokyo"
+    }
+  }
+}

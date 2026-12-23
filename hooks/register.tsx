@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { Register, EngineInterface, ElementTable } from 'claude-code'
+import type { Register, EngineInterface } from 'claude-code'
 
 import type { Limit } from '../types'
 
@@ -87,22 +87,44 @@ function textLine(rs: Row[]): string {
     .join('   ')
 }
 
+// The clock's zone: this machine's own, unless it is set to UTC as cloud
+// containers are; then the one the person set (`timezone` in the plugin config).
+function clockText(now: number, fallbackZone: string): string {
+  const format = (timeZone: string) =>
+    new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now)
+  const own = Intl.DateTimeFormat().resolvedOptions().timeZone
+  if (own && !/^(Etc\/)?(UTC|GMT)$/.test(own)) return format(own)
+  try {
+    return format(fallbackZone)
+  } catch {
+    return format('UTC') // not a zone name
+  }
+}
+
 // The two everyday windows go unnamed: "7d" beside a "6d1h" countdown reads as
 // two durations. They keep one order, 5-hour then weekly; any other is named.
 const UNNAMED = new Set(['5h', '7d'])
 
-// Footer readout: percentage highlighted, then its countdown.
-function readout({ Box, Text }: Pick<ElementTable, 'Box' | 'Text'>, rs: Row[]) {
+// What the footer slot holds before the client cuts it, in characters: "17:36
+// 96% 4h51 97% 6d1h" measures about 155px of its 160.
+const FITS = 23
+
+type Cell = { name: string; percent: string; color: Row['color']; until: string }
+
+// The footer's words. Over the limit, the last countdown keeps its largest
+// unit alone (6d23h as 6d, 23h10 as 23h), so that nothing is cut mid-figure.
+function footerCells(clock: string, rs: Row[]): Cell[] {
   // Alone, a window has no order to be known by, so it keeps its name.
-  const isNamed = (r: Row) => rs.length < 2 || !UNNAMED.has(r.name)
-  return rs.map((r, i) => (
-    <Box key={r.name} gap="xs">
-      {i > 0 ? <Text dimColor>·</Text> : null}
-      {isNamed(r) ? <Text dimColor>{r.name}</Text> : null}
-      <Text bold color={r.color}>{r.left}%</Text>
-      {r.short ? <Text dimColor>{r.short}</Text> : null}
-    </Box>
-  ))
+  const cells = rs.map(r => ({
+    name: rs.length < 2 || !UNNAMED.has(r.name) ? r.name : '',
+    percent: `${r.left}%`,
+    color: r.color,
+    until: r.short,
+  }))
+  const words = [clock, ...cells.flatMap(c => [c.name, c.percent, c.until])].filter(Boolean)
+  const last = cells[cells.length - 1]
+  if (last && words.join(' ').length > FITS) last.until = last.until.replace(/^(\d+[dh]).+$/, '$1')
+  return cells
 }
 
 async function refresh($: EngineInterface, list?: readonly Limit[]) {
@@ -128,7 +150,8 @@ async function refresh($: EngineInterface, list?: readonly Limit[]) {
 const PANE = 'usage-band'
 const REMEMBERED = 'last-limits'
 
-export const register: Register = on => {
+export const register: Register = (on, options) => {
+  const zone = typeof options.timezone === 'string' ? options.timezone : 'UTC'
   let tick: { cancel: () => void } | undefined
 
   on('session.start', async ($, e, next) => {
@@ -136,9 +159,12 @@ export const register: Register = on => {
     await $.command.register({ name: 'usage-raw', description: 'Show raw rate-limit windows' })
     await $.command.register({ name: 'usage-pane', description: 'Open the usage pane' })
     await refresh($)
-    // Countdowns are to the minute, so redraw them each minute while idle too.
+    // Clock and countdowns are to the minute: redraw as each minute turns.
     tick?.cancel()
-    tick = $.clock.every(60_000, () => $.ui.invalidate('ui.render'))
+    tick = $.clock.after(60_000 - ((await $.clock.now()) % 60_000), () => {
+      $.ui.invalidate('ui.render')
+      tick = $.clock.every(60_000, () => $.ui.invalidate('ui.render'))
+    })
     return r
   })
 
@@ -180,12 +206,20 @@ export const register: Register = on => {
   // App sessions, local and cloud alike: the footer row, left of the model name (the mode-label slot).
   on('ui.render', { component: 'SessionMode' }, async ($, e, next) => {
     if (e.surface === 'terminal') return next(e)
-    const rs = rows(await read($, limits), await $.clock.now())
-    if (rs.length === 0) return next(e)
-    const { Box } = $.ui.resolve(e)
+    const now = await $.clock.now()
+    const clock = clockText(now, zone)
+    const cells = footerCells(clock, rows(await read($, limits), now))
+    const { Box, Text } = $.ui.resolve(e)
     return (
       <Box gap="md">
-        {readout($.ui.resolve(e), rs)}
+        <Text>{clock}</Text>
+        {cells.map((c, i) => (
+          <Box key={`window-${i}`} gap="xs">
+            {c.name ? <Text dimColor>{c.name}</Text> : null}
+            <Text bold color={c.color}>{c.percent}</Text>
+            {c.until ? <Text dimColor>{c.until}</Text> : null}
+          </Box>
+        ))}
         {await next(e)}
       </Box>
     )
