@@ -1,28 +1,35 @@
 import { atom, read, update } from 'claude-code'
 import type { Register, EngineInterface } from 'claude-code'
 
-import type { Limit } from '../types'
+import type { Limit, Last } from '../types'
 
 // One line in the footer, left of the model name:
-//   · 72% 4h13 · 94% 6d0h · 2026.12.23 Wed 18:11
-// Usage leads, as a narrow window cuts the line from its end.
+//   · 51% 3h35 · 91% 6d0h · 2026.12.23 Wed 18:44
+// Usage leads, as a narrow window cuts the line from its end. The time is when
+// the last reply ended, not a clock: it stands still between replies.
 // All of it is the client's status line, so it shares one font and baseline.
 // That line is gray and takes no color, but an emoji brings its own: 🔻
 // marks a window that is nearly used up. (The slot beside the model name does
 // take color, but its text sits a pixel lower, and nothing here can move it.)
 const LOW = 20
+const DEFAULT_ZONE = 'Asia/Tokyo'
 
-const limits = atom({ plugin: '·', key: 'limits' } as const, [] as Limit[])
-const REMEMBERED = 'last-limits'
+const last = atom({ plugin: '·', key: 'last' } as const, { limits: [] } as Last)
 
-// The clock's zone: this machine's own, unless it is set to UTC as cloud
+// What the store holds: a Last, or from 0.5.0 and before the bare list.
+const STORED = 'last-limits'
+
+// The app may miss a line sent as the session opens, so it is sent again.
+const RESEND_SECONDS = [1, 2, 4, 8, 15, 30]
+
+// The zone of the time: this machine's own, unless it is set to UTC as cloud
 // containers are; then the one the person set (`timezone` in the plugin config).
-function clockText(now: number, fallbackZone: string): string {
+function timeText(at: number, fallbackZone: string): string {
   const format = (timeZone: string) => {
     const parts = new Intl.DateTimeFormat('en-US', {
       timeZone, hourCycle: 'h23', weekday: 'short',
       year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
-    }).formatToParts(now)
+    }).formatToParts(at)
     const get = (type: string) => parts.find(part => part.type === type)?.value ?? ''
     return `${get('year')}.${get('month')}.${get('day')} ${get('weekday')} ${get('hour')}:${get('minute')}`
   }
@@ -31,7 +38,7 @@ function clockText(now: number, fallbackZone: string): string {
   try {
     return format(fallbackZone)
   } catch {
-    return format('UTC') // not a zone name
+    return format(DEFAULT_ZONE) // not a zone name
   }
 }
 
@@ -61,57 +68,80 @@ function words(list: readonly Limit[], now: number): string[] {
   })
 }
 
-// Nothing in a terminal session.
+// A window whose reset has passed is left out: its figure no longer holds.
+// With nothing known there is no line, and none in a terminal session.
 async function show($: EngineInterface, zone: string) {
   const surfaces = await $.session.surfaces()
   const isTerminalOnly = surfaces.length > 0 && surfaces.every(s => s === 'terminal')
   const now = await $.clock.now()
-  const line = [...words(await read($, limits), now), clockText(now, zone)].join(' · ')
-  $.ui.status(isTerminalOnly ? undefined : line)
+  const { limits, at } = await read($, last)
+  const current = limits.filter(l => l.resetsAt === undefined || Date.parse(l.resetsAt) > now)
+  const line = [...words(current, now), ...(at === undefined ? [] : [timeText(at, zone)])].join(' · ')
+  $.ui.status(isTerminalOnly || line === '' ? undefined : line)
 }
 
-async function refresh($: EngineInterface, zone: string, list?: readonly Limit[]) {
-  const fresh = list ?? (await $.session.usage()).rateLimits
-  const got = fresh.map((l: Limit): Limit => ({ ...l }))
-  if (got.length > 0) {
-    // Best effort: a store that cannot be written must not hide the readout.
-    await $.store.set(REMEMBERED, got).catch(() => undefined)
-  } else {
-    // No reply yet in this session: show the last known figures, leaving out
-    // any window that has reset since, as its figure no longer holds.
-    const now = await $.clock.now()
-    const stored: unknown = await $.store.get(REMEMBERED).catch(() => undefined)
-    const last = Array.isArray(stored) ? (stored as Limit[]) : []
-    got.push(...last.filter(l => l.resetsAt !== undefined && Date.parse(l.resetsAt) > now))
+function fromStore(value: unknown): Last {
+  if (Array.isArray(value)) return { limits: value as Limit[] }
+  const { limits, at } = (value ?? {}) as Partial<Last>
+  return { limits: Array.isArray(limits) ? limits : [], ...(typeof at === 'number' ? { at } : {}) }
+}
+
+// Reads the stored record back, once per load and before anything is written:
+// a measurement can come ahead of the session's start, and would otherwise
+// store its figures without the time.
+let restoring: Promise<void> | undefined
+async function restore($: EngineInterface) {
+  const stored = fromStore(await $.store.get(STORED).catch(() => undefined))
+  await update($, last, held => (held.limits.length > 0 || held.at !== undefined ? held : stored))
+}
+
+// Takes in new figures, and the end of a reply where there is one. An empty
+// list is no news (nothing reported yet), so what is known stays.
+async function record($: EngineInterface, zone: string, list: readonly Limit[], at?: number) {
+  await (restoring ??= restore($))
+  if (list.length > 0 || at !== undefined) {
+    await update($, last, held => ({
+      ...held,
+      ...(list.length > 0 ? { limits: list.map((l: Limit): Limit => ({ ...l })) } : {}),
+      ...(at !== undefined ? { at } : {}),
+    }))
+    // Best effort: a store that cannot be written must not hide the line.
+    await $.store.set(STORED, await read($, last)).catch(() => undefined)
   }
-  await update($, limits, () => got)
   await show($, zone)
 }
 
 export const register: Register = (on, options) => {
-  const zone = typeof options.timezone === 'string' ? options.timezone : 'UTC'
-  let tick: { cancel: () => void } | undefined
+  const zone = typeof options.timezone === 'string' && options.timezone ? options.timezone : DEFAULT_ZONE
+  let timers: { cancel: () => void }[] = []
 
   on('session.start', async ($, e, next) => {
     const r = await next(e)
-    await refresh($, zone)
-    // Redraw as each minute turns.
-    tick?.cancel()
-    tick = $.clock.after(60_000 - ((await $.clock.now()) % 60_000), () => {
-      void show($, zone)
-      tick = $.clock.every(60_000, () => void show($, zone))
-    })
+    await record($, zone, (await $.session.usage()).rateLimits)
+    timers.forEach(t => t.cancel())
+    timers = RESEND_SECONDS.map(s => $.clock.after(s * 1000, () => void show($, zone)))
+    // The countdowns move as each minute turns.
+    timers.push(
+      $.clock.after(60_000 - ((await $.clock.now()) % 60_000), () => {
+        void show($, zone)
+        timers.push($.clock.every(60_000, () => void show($, zone)))
+      }),
+    )
     return r
   })
 
   on('session.measure', async ($, e, next) => {
-    await refresh($, zone, e.rateLimits)
+    await record($, zone, e.rateLimits)
     return next(e)
   })
 
+  // Only the main conversation's answer moves the time: not an interrupt, an
+  // error, a refusal, or a subagent's end.
   on('turn.complete', async ($, e, next) => {
+    const endedAt = await $.clock.now()
     const r = await next(e)
-    await refresh($, zone)
+    const isReply = e.reason === 'answer' && e.agentId === undefined
+    await record($, zone, (await $.session.usage()).rateLimits, isReply ? endedAt : undefined)
     return r
   })
 }

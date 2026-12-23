@@ -1,13 +1,13 @@
 {
   "name": "·",
-  "version": "0.5.0",
-  "description": "Date, time and remaining usage in the desktop app's footer",
+  "version": "0.6.0",
+  "description": "Remaining usage and the time of the last reply, in the desktop app's footer",
   "license": "MIT",
   "userConfig": {
     "timezone": {
       "type": "string",
-      "title": "Clock time zone",
-      "description": "IANA zone name for the clock where the machine itself runs on UTC, as cloud sessions do. Elsewhere the machine's own zone is used.",
+      "title": "Time zone",
+      "description": "IANA zone name for the time of the last reply where the machine itself runs on UTC, as cloud sessions do. Elsewhere the machine's own zone is used.",
       "default": "Asia/Tokyo"
     }
   },
