@@ -5,10 +5,10 @@ import type { Limit } from '../types'
 
 // One line in the footer, left of the model name:
 //   · 2026.12.23 Wed 18:11 · 72% 4h13 · 94% 6d0h
-// It is the client's status line: one font, one baseline, but gray only. A
-// window that is nearly used up leaves it for the slot beside the model name,
-// which takes color. (That slot alone would not do: it is cut at about 160px,
-// and its text sits a pixel off the status line's.)
+// All of it is the client's status line, so it shares one font and baseline.
+// That line is gray and takes no color, but an emoji brings its own: 🔻
+// marks a window that is nearly used up. (The slot beside the model name does
+// take color, but its text sits a pixel lower, and nothing here can move it.)
 const LOW = 20
 
 const limits = atom({ plugin: '·', key: 'limits' } as const, [] as Limit[])
@@ -45,29 +45,19 @@ function untilText(ms: number): string {
 
 const NAMES: Record<string, string> = { five_hour: '5h', seven_day: '7d', spend_limit: '$' }
 
-type Item = { name: string; percent: string; until: string; isLow: boolean }
-
 // The 5-hour window, then the weekly one, then any other. The two go unnamed,
-// as "7d" beside "6d1h" reads as two durations, and their order or their days
-// tell them apart. Where neither can, the name comes back.
-function items(list: readonly Limit[], now: number): Item[] {
+// as "7d" beside "6d1h" reads as two durations, and their order tells them
+// apart. Alone, a window has no order, so it keeps its name.
+function words(list: readonly Limit[], now: number): string[] {
   const order = Object.keys(NAMES)
   const rank = (l: Limit) => (order.includes(l.kind) ? order.indexOf(l.kind) : order.length)
-  const all = [...list].sort((a, b) => rank(a) - rank(b)).map(l => {
+  return [...list].sort((a, b) => rank(a) - rank(b)).map(l => {
     const left = Math.max(0, Math.min(100, Math.round(100 - l.percentUsed)))
-    const toReset = l.resetsAt ? Date.parse(l.resetsAt) - now : NaN
-    return { l, left, toReset, isLow: left <= LOW }
+    const isUnnamed = list.length > 1 && (l.kind === 'five_hour' || l.kind === 'seven_day')
+    const name = isUnnamed ? '' : (NAMES[l.kind] ?? l.kind.replace('seven_day', '7d').replace(/_/g, '-'))
+    const until = l.resetsAt ? untilText(Date.parse(l.resetsAt) - now) : ''
+    return (left <= LOW ? '🔻' : '') + [name, `${left}%`, until].filter(Boolean).join(' ')
   })
-  const isSplit = all.some(a => a.isLow) && all.some(a => !a.isLow)
-  const week = all.find(a => a.l.kind === 'seven_day')
-  const hasOrder = all.length > 1 && !isSplit
-  const hasDays = all.length > 1 && week !== undefined && week.toReset >= 86_400_000
-  return all.map(({ l, left, toReset, isLow }) => ({
-    name: (l.kind === 'five_hour' || l.kind === 'seven_day') && (hasOrder || hasDays) ? '' : (NAMES[l.kind] ?? l.kind.replace('seven_day', '7d').replace(/_/g, '-')),
-    percent: `${left}%`,
-    until: Number.isNaN(toReset) ? '' : untilText(toReset),
-    isLow,
-  }))
 }
 
 // Nothing in a terminal session.
@@ -75,10 +65,8 @@ async function show($: EngineInterface, zone: string) {
   const surfaces = await $.session.surfaces()
   const isTerminalOnly = surfaces.length > 0 && surfaces.every(s => s === 'terminal')
   const now = await $.clock.now()
-  const calm = items(await read($, limits), now).filter(i => !i.isLow)
-  const words = calm.map(i => [i.name, i.percent, i.until].filter(Boolean).join(' '))
-  $.ui.status(isTerminalOnly ? undefined : [clockText(now, zone), ...words].join(' · '))
-  $.ui.invalidate('ui.render') // the low windows' countdown
+  const line = [clockText(now, zone), ...words(await read($, limits), now)].join(' · ')
+  $.ui.status(isTerminalOnly ? undefined : line)
 }
 
 async function refresh($: EngineInterface, zone: string, list?: readonly Limit[]) {
@@ -124,22 +112,5 @@ export const register: Register = (on, options) => {
     const r = await next(e)
     await refresh($, zone)
     return r
-  })
-
-  on('ui.render', { component: 'SessionMode' }, async ($, e, next) => {
-    if (e.surface === 'terminal') return next(e)
-    const low = items(await read($, limits), await $.clock.now()).filter(i => i.isLow)
-    if (low.length === 0) return next(e)
-    const { Box, Text } = $.ui.resolve(e)
-    return (
-      <Box gap="md">
-        {low.map((item, i) => (
-          <Text weight="semibold" tabular color="error">
-            {(i > 0 ? '· ' : '') + [item.name, item.percent, item.until].filter(Boolean).join(' ')}
-          </Text>
-        ))}
-        {await next(e)}
-      </Box>
-    )
   })
 }

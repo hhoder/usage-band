@@ -9,8 +9,8 @@ A Claude Code mod for the **Claude desktop app** that keeps your remaining plan 
 On the footer row, left of the model name, in local and cloud sessions alike. Nothing is drawn above the prompt, and the terminal shows nothing.
 
 - Date, weekday and time. They follow the machine's own time zone; where that is UTC, as in cloud sessions, the `timezone` option (default `Asia/Tokyo`).
-- The 5-hour window, then the weekly one: percentage left, then time to its reset. A window is named (`5h`, `7d`) only where neither the order nor the days tell which it is.
-- The line is gray. A window with 20% or less left moves beside the model name, in red.
+- The 5-hour window, then the weekly one: percentage left, then time to its reset. The two go unnamed; a window on its own is named (`5h`, `7d`).
+- The line is gray. A window with 20% or less left is marked in red: `🔻14% 4h13`.
 - Countdown: days and hours beyond a day (`6d1h`), hours and minutes within the last one (`4h56`, `23m`). It moves each minute.
 
 Two mods make it up:
